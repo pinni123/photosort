@@ -31,3 +31,5 @@ Name: "{autodesktop}\PhotoSort"; Filename: "{app}\PhotoSort.exe"; Tasks: desktop
 
 [Run]
 Filename: "{app}\PhotoSort.exe"; Description: "Open PhotoSort now"; Flags: nowait postinstall skipifsilent
+; after an in-app update (silent install), reopen the app automatically
+Filename: "{app}\PhotoSort.exe"; Flags: nowait skipifnotsilent
