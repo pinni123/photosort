@@ -2,7 +2,7 @@
 
 - Photos are loaded at full resolution with the camera rotation applied.
 - Camera info (EXIF) and the color profile (ICC) are kept.
-- JPEGs are saved at quality 95 with full color detail (4:4:4); PNG/TIFF are lossless.
+- JPEGs are saved at quality 98 with full color detail (4:4:4); PNG/TIFF are lossless.
 - If a photo needs no edits, the original file is copied byte-for-byte (zero loss).
 """
 from __future__ import annotations
@@ -36,6 +36,7 @@ class Photo:
             self.format = (im.format or "JPEG").upper()
             self.icc = im.info.get("icc_profile")
             exif = im.getexif()
+            self.orientation = int(exif.get(0x0112, 1) or 1)
             if 0x0112 in exif:
                 exif[0x0112] = 1  # rotation is baked into the pixels below
             self.exif = exif.tobytes() if len(exif) else None
@@ -49,7 +50,7 @@ class Photo:
                 self.alpha = None
                 self.bgr = cv2.cvtColor(np.asarray(im.convert("RGB")), cv2.COLOR_RGB2BGR)
 
-    def save(self, bgr: np.ndarray, out_path: str, jpeg_quality: int = 95) -> None:
+    def save(self, bgr: np.ndarray, out_path: str, jpeg_quality: int = 98) -> None:
         os.makedirs(os.path.dirname(out_path), exist_ok=True)
         rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
         if self.alpha is not None and self.alpha.shape[:2] == rgb.shape[:2]:

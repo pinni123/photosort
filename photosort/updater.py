@@ -26,3 +26,29 @@ def check() -> tuple[str, str] | None:
                 return tag, a["browser_download_url"]
         return tag, data.get("html_url", "")
     return None
+
+
+def download(url: str, dest: str, progress=None) -> str:
+    """Download the new installer. progress(done_bytes, total_bytes) is called along the way."""
+    req = urllib.request.Request(url, headers={"User-Agent": "PhotoSort"})
+    with urllib.request.urlopen(req, timeout=30) as r, open(dest + ".part", "wb") as f:
+        total = int(r.headers.get("Content-Length") or 0)
+        done = 0
+        while True:
+            chunk = r.read(1 << 20)
+            if not chunk:
+                break
+            f.write(chunk)
+            done += len(chunk)
+            if progress:
+                progress(done, total)
+    import os
+    os.replace(dest + ".part", dest)
+    return dest
+
+
+def run_installer(path: str) -> None:
+    """Start the installer quietly; it closes PhotoSort, installs, and reopens it."""
+    import subprocess
+    subprocess.Popen([path, "/SILENT", "/SUPPRESSMSGBOXES", "/CLOSEAPPLICATIONS", "/NORESTART"],
+                     close_fds=True)

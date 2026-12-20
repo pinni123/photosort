@@ -221,3 +221,45 @@ def erase(bgr: np.ndarray, mask: np.ndarray) -> np.ndarray:
         soft = np.maximum(soft, cmask).astype(np.float32)[..., None] / 255.0
         result[sy1:sy2, sx1:sx2] = (filled * soft + crop * (1 - soft)).astype(np.uint8)
     return result
+
+
+# ---------------------------------------------------------------- upright check
+_face_lock = threading.Lock()
+_face_det = None
+
+
+def _faces_score(bgr: np.ndarray) -> float:
+    """Sum of confident face scores in an image (faces are only found when upright)."""
+    global _face_det
+    path = os.path.join(resource_dir(), "yunet.onnx")
+    if not os.path.exists(path):
+        return 0.0
+    h, w = bgr.shape[:2]
+    with _face_lock:
+        if _face_det is None:
+            _face_det = cv2.FaceDetectorYN.create(path, "", (w, h), 0.75, 0.3, 50)
+        _face_det.setInputSize((w, h))
+        _n, faces = _face_det.detect(bgr)
+    if faces is None:
+        return 0.0
+    return float(sum(f[-1] for f in faces if f[2] * f[3] > (0.012 * min(w, h)) ** 2))
+
+
+def upright_turns(bgr: np.ndarray) -> int:
+    """How many quarter-turns clockwise make the photo upright (0 = already upright).
+
+    Only answers non-zero when faces clearly show the photo is sideways or upside down.
+    """
+    h, w = bgr.shape[:2]
+    s = 640.0 / max(h, w)
+    small = cv2.resize(bgr, (max(1, int(w * s)), max(1, int(h * s))), interpolation=cv2.INTER_AREA)
+    scores = []
+    for k in range(4):  # k quarter-turns clockwise
+        img = np.ascontiguousarray(np.rot90(small, -k)) if k else small
+        scores.append(_faces_score(img))
+    best = int(np.argmax(scores))
+    if best == 0 or scores[best] < 0.85:
+        return 0
+    if scores[best] < 1.6 * max(scores[0], 0.3):
+        return 0
+    return best
