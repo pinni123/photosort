@@ -1,0 +1,7 @@
+PySide6>=6.7
+opencv-python-headless>=4.9
+onnxruntime-directml>=1.18 ; sys_platform == "win32"
+onnxruntime>=1.18 ; sys_platform != "win32"
+numpy>=1.26
+Pillow>=10.3
+psutil>=5.9
